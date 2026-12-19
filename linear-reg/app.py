@@ -1,69 +1,63 @@
-
+```python
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
 
 from sklearn.model_selection import train_test_split
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LinearRegression
 from sklearn.metrics import (
-    accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
-    confusion_matrix,
-    ConfusionMatrixDisplay
+    mean_squared_error,
+    mean_absolute_error,
+    r2_score
 )
 
 # Page Configuration
 st.set_page_config(
-    page_title="Student Pass/Fail Prediction",
-    page_icon="🎓",
+    page_title="Student Marks Prediction",
+    page_icon="📈",
     layout="wide"
 )
 
 # Title
-st.title("🎓 Student Pass/Fail Prediction")
-st.subheader("Machine Learning Application using Logistic Regression")
+st.title("📈 Student Marks Prediction")
+st.subheader("Machine Learning Application using Linear Regression")
 
 st.write(
-    "Predict whether a student will Pass or Fail "
-    "based on study hours."
+    "Predict student marks based on the number of study hours."
 )
 
 st.divider()
 
-# 1. Create Dataset (Original Dataset)
+# 1. Create Dataset
 data = {
-    "Hours": [1, 2, 3, 4, 5],
-    "Pass": [0, 0, 0, 1, 1]
+    "Hours": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    "Marks": [35, 40, 45, 50, 55, 60, 65, 70, 80, 90]
 }
 
 df = pd.DataFrame(data)
 
 # 2. Separate Features and Target
 X = df[["Hours"]]
-y = df["Pass"]
+y = df["Marks"]
 
 # 3. Split Dataset
 X_train, X_test, y_train, y_test = train_test_split(
     X,
     y,
-    test_size=0.4,
-    random_state=42,
-    stratify=y
+    test_size=0.2,
+    random_state=42
 )
 
 # 4. Train Model
-model = LogisticRegression()
+model = LinearRegression()
 model.fit(X_train, y_train)
 
 # 5. Model Evaluation
 y_pred = model.predict(X_test)
 
-accuracy = accuracy_score(y_test, y_pred)
-precision = precision_score(y_test, y_pred, zero_division=0)
-recall = recall_score(y_test, y_pred, zero_division=0)
-f1 = f1_score(y_test, y_pred, zero_division=0)
+mse = mean_squared_error(y_test, y_pred)
+mae = mean_absolute_error(y_test, y_pred)
+r2 = r2_score(y_test, y_pred)
 
 # Dataset Overview
 st.header("📊 Dataset Overview")
@@ -71,50 +65,55 @@ st.header("📊 Dataset Overview")
 col1, col2, col3 = st.columns(3)
 
 col1.metric("Total Students", len(df))
-col2.metric("Pass Records", int(df["Pass"].sum()))
-col3.metric("Fail Records", int((df["Pass"] == 0).sum()))
+col2.metric("Minimum Marks", df["Marks"].min())
+col3.metric("Maximum Marks", df["Marks"].max())
 
 st.subheader("Dataset Preview")
-
-display_df = df.copy()
-display_df["Result"] = display_df["Pass"].map({
-    0: "Fail",
-    1: "Pass"
-})
-
-st.dataframe(display_df, use_container_width=True)
+st.dataframe(df, use_container_width=True)
 
 # Model Performance
 st.divider()
 st.header("📈 Model Performance")
 
-c1, c2, c3, c4 = st.columns(4)
+c1, c2, c3 = st.columns(3)
 
-c1.metric("Accuracy", f"{accuracy * 100:.2f}%")
-c2.metric("Precision", f"{precision:.2f}")
-c3.metric("Recall", f"{recall:.2f}")
-c4.metric("F1 Score", f"{f1:.2f}")
+c1.metric("Mean Squared Error", f"{mse:.2f}")
+c2.metric("Mean Absolute Error", f"{mae:.2f}")
+c3.metric("R2 Score", f"{r2:.2f}")
 
-# Confusion Matrix
-st.subheader("Confusion Matrix")
+# Regression Graph
+st.subheader("Linear Regression Graph")
 
 fig, ax = plt.subplots()
 
-ConfusionMatrixDisplay(
-    confusion_matrix=confusion_matrix(
-        y_test, y_pred, labels=[0, 1]
-    ),
-    display_labels=["Fail", "Pass"]
-).plot(ax=ax, cmap="Blues", colorbar=False)
+ax.scatter(
+    df["Hours"],
+    df["Marks"],
+    color="blue",
+    label="Actual Marks"
+)
+
+ax.plot(
+    df["Hours"],
+    model.predict(X),
+    color="red",
+    label="Regression Line"
+)
+
+ax.set_xlabel("Study Hours")
+ax.set_ylabel("Student Marks")
+ax.set_title("Study Hours vs Student Marks")
+ax.legend()
+ax.grid(True)
 
 st.pyplot(fig)
 plt.close(fig)
 
 # Student Prediction
 st.divider()
-st.header("🔍 Predict Student Result")
+st.header("🔍 Predict Student Marks")
 
-st.write("Enter the number of study hours to predict the result.")
+st.write("Enter the number of study hours to predict marks.")
 
 hours = st.number_input(
     "Study Hours",
@@ -124,24 +123,15 @@ hours = st.number_input(
     step=0.5
 )
 
-if st.button("Predict Result", type="primary"):
+if st.button("Predict Marks", type="primary"):
 
     student = pd.DataFrame({
         "Hours": [hours]
     })
 
     prediction = model.predict(student)[0]
-    probability = model.predict_proba(student)[0][1]
 
-    if prediction == 1:
-        st.success("🎉 Prediction: PASS")
-    else:
-        st.error("Prediction: FAIL")
-
-    st.metric(
-        "Pass Probability",
-        f"{probability * 100:.2f}%"
-    )
+    st.success(f"Predicted Student Marks: {prediction:.2f}")
 
 # Sample Predictions
 st.divider()
@@ -154,23 +144,17 @@ sample_df = pd.DataFrame({
 })
 
 sample_predictions = model.predict(sample_df)
-sample_probabilities = model.predict_proba(sample_df)[:, 1]
 
-sample_df["Prediction"] = [
-    "Pass" if p == 1 else "Fail"
-    for p in sample_predictions
-]
-
-sample_df["Pass Probability"] = [
-    f"{p * 100:.2f}%"
-    for p in sample_probabilities
+sample_df["Predicted Marks"] = [
+    round(p, 2) for p in sample_predictions
 ]
 
 st.dataframe(sample_df, use_container_width=True)
 
 st.caption(
-    "Note: This project uses only 5 sample records. "
-    "Its accuracy is not a reliable measure of real-world student performance."
+    "Note: This project uses only 10 sample records. "
+    "The predictions are for demonstration purposes."
 )
 
-st.success("Student Pass/Fail Prediction App is Ready!")
+st.success("Student Marks Prediction App is Ready!")
+```
