@@ -157,4 +157,3 @@ st.caption(
 )
 
 st.success("Student Marks Prediction App is Ready!")
-```
